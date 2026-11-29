@@ -99,9 +99,29 @@
     }
   }
 
-  // 2. Scrollable Container
-  .table-scroll-container {
+  // 2. Scrollable Viewport and Container
+  .table-scroll-viewport {
     position: relative;
+    width: 100%;
+    overflow: hidden; // Fixed non-scrolling viewport: keeps right-edge gradient hint pinned to container edge
+
+    // Gradient shadow pinned to the right edge to indicate more content horizontally
+    &::after {
+      content: '';
+      position: absolute;
+      top: 0;
+      right: 0;
+      bottom: 0;
+      width: 28px;
+      pointer-events: none;
+      background: linear-gradient(to right, transparent, color-mix(in srgb, var(--md-sys-color-surface) 92%, transparent));
+      opacity: 1;
+      transition: opacity 0.25s ease;
+      z-index: 5;
+    }
+  }
+
+  .table-scroll-container {
     overflow-x: auto;
     -webkit-overflow-scrolling: touch;
     width: 100%;
@@ -109,21 +129,6 @@
 
     &:focus-visible {
       box-shadow: 0 0 0 2px var(--md-sys-color-primary) inset;
-    }
-
-    // Gradient shadow on right to indicate more content horizontally
-    &::after {
-      content: '';
-      position: absolute;
-      top: 0;
-      right: 0;
-      bottom: 0;
-      width: 24px;
-      pointer-events: none;
-      background: linear-gradient(to right, transparent, color-mix(in srgb, var(--md-sys-color-surface) 85%, transparent));
-      opacity: 1;
-      transition: opacity 0.25s ease;
-      z-index: 5;
     }
 
     // Scrollbar styling
@@ -143,7 +148,7 @@
   }
 
   // When scrolled to the very end, hide the right edge gradient shadow
-  &.is-scrolled-end .table-scroll-container::after {
+  &.is-scrolled-end .table-scroll-viewport::after {
     opacity: 0;
   }
 
@@ -185,9 +190,9 @@
             z-index: 4; // Above both regular th and sticky td
             background: var(--md-sys-color-surface-container-high) !important;
             min-width: 150px;
-            border-right: none !important;
+            border-right: 1px solid transparent;
             box-shadow: none;
-            transition: box-shadow 0.2s ease;
+            transition: border-color 0.15s ease, box-shadow 0.2s ease;
           }
         }
       }
@@ -213,9 +218,9 @@
             font-weight: 600;
             color: var(--md-sys-color-on-surface);
             min-width: 150px;
-            border-right: none !important;
+            border-right: 1px solid transparent;
             box-shadow: none;
-            transition: background-color 0.12s ease, box-shadow 0.2s ease;
+            transition: background-color 0.12s ease, border-color 0.15s ease, box-shadow 0.2s ease;
           }
         }
 
@@ -236,14 +241,14 @@
     }
   }
 
-  // Sticky First Column Elevation Shadow on Horizontal Scroll (Soft shadow indicating elevation, NO harsh vertical line)
+  // Sticky First Column Divider Line and Elevation on Horizontal Scroll
   &.is-scrolled {
     table {
       th:first-child,
       td:first-child,
       td.table-col-header {
-        border-right: none !important;
-        box-shadow: 4px 0 8px -2px rgba(0, 0, 0, 0.28);
+        border-right: 1px solid var(--md-sys-color-outline-variant) !important;
+        box-shadow: 4px 0 8px -2px rgba(0, 0, 0, 0.22);
       }
     }
   }
@@ -252,11 +257,15 @@
   // 4. Card View Mode (.is-card-view) - Mobile/Desktop Toggleable Stacked Cards
   // ==============================================================================
   &.is-card-view {
-    .table-scroll-container {
-      overflow-x: visible;
+    .table-scroll-viewport {
+      overflow: visible;
       &::after {
         display: none !important;
       }
+    }
+
+    .table-scroll-container {
+      overflow-x: visible;
     }
 
     .table-scroll-hint {

@@ -452,7 +452,10 @@ function initArticleTables() {
       </div>
     `;
 
-    // 5. Create accessible keyboard-scrollable container
+    // 5. Create accessible keyboard-scrollable container with non-scrolling viewport wrapper
+    const scrollViewport = document.createElement('div');
+    scrollViewport.className = 'table-scroll-viewport';
+
     const scrollContainer = document.createElement('div');
     scrollContainer.className = 'table-scroll-container';
     scrollContainer.setAttribute('tabindex', '0');
@@ -466,7 +469,8 @@ function initArticleTables() {
     // Replace table with wrapper in DOM
     table.parentNode.insertBefore(wrapper, table);
     wrapper.appendChild(toolbar);
-    wrapper.appendChild(scrollContainer);
+    wrapper.appendChild(scrollViewport);
+    scrollViewport.appendChild(scrollContainer);
     scrollContainer.appendChild(table);
 
     // 6. Horizontal Scroll Indicator & Shadow State Management
@@ -479,6 +483,7 @@ function initArticleTables() {
     };
 
     scrollContainer.addEventListener('scroll', updateScrollStatus, { passive: true });
+    window.addEventListener('resize', updateScrollStatus, { passive: true });
     requestAnimationFrame(updateScrollStatus);
 
     // 7. Toggle between Table View & Card View
