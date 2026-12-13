@@ -1,0 +1,551 @@
+// ==============================================================================
+// Material Design 3 Bottom-Docked Floating PWA Install Window
+// Uses declarative HTML <install> element (Chromium/Blink 158+) with fallback,
+// browser-specific manual install guides, and accessible MD3 checkbox/actions.
+// ==============================================================================
+
+.pwa-install-dock {
+  --pwa-check-icon: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='3.5' stroke-linecap='round' stroke-linejoin='round'><polyline points='20 6 9 17 4 12'></polyline></svg>");
+
+  position: fixed;
+  bottom: 0;
+  left: calc(50% + (var(--nav-drawer-width, 360px) / 2));
+  transform: translateX(-50%);
+  width: min(560px, calc(100vw - var(--nav-drawer-width, 360px) - 32px));
+  max-height: calc(100dvh - 16px);
+  z-index: 280;
+
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+  padding: 8px 18px calc(12px + env(safe-area-inset-bottom, 0px));
+
+  background: color-mix(
+    in srgb,
+    var(--md-sys-color-surface-container-high) 94%,
+    transparent
+  );
+  backdrop-filter: blur(var(--glass-blur, 24px)) saturate(var(--glass-saturate, 150%));
+  -webkit-backdrop-filter: blur(var(--glass-blur, 24px)) saturate(var(--glass-saturate, 150%));
+  color: var(--md-sys-color-on-surface);
+
+  border-radius: var(--shape-xl, 24px) var(--shape-xl, 24px) 0 0;
+  border: 1px solid color-mix(in srgb, var(--md-sys-color-outline-variant) 48%, transparent);
+  border-bottom: none;
+  box-shadow:
+    var(--elev-4, 0 6px 10px 4px rgba(0, 0, 0, 0.14)),
+    0 -8px 28px color-mix(in srgb, var(--md-sys-color-scrim) 16%, transparent);
+
+  // Smooth entry & exit transition supporting discrete display changes
+  opacity: 1;
+  translate: 0 0;
+  transition-property: display, opacity, translate;
+  transition-duration: var(--dur-medium3, 350ms);
+  transition-timing-function: var(--motion-emphasized-decel, cubic-bezier(0.05, 0.7, 0.1, 1));
+  transition-behavior: allow-discrete;
+
+  &:where([hidden], [data-closing]) {
+    opacity: 0;
+    translate: 0 100%;
+    pointer-events: none;
+    transition-timing-function: var(--motion-emphasized-accel, cubic-bezier(0.3, 0, 0.8, 0.15));
+  }
+
+  &[hidden] {
+    display: none !important;
+  }
+
+  // MD3 Sheet Top Handle Indicator
+  .pwa-dock-handle {
+    width: 34px;
+    height: 4px;
+    border-radius: var(--shape-full, 9999px);
+    background: color-mix(in srgb, var(--md-sys-color-on-surface-variant) 35%, transparent);
+    margin: 0 auto;
+    flex-shrink: 0;
+  }
+
+  // Header Row
+  .pwa-dock-header {
+    display: flex;
+    align-items: center;
+    gap: 11px;
+    min-width: 0;
+  }
+
+  .pwa-app-icon-wrap {
+    width: 40px;
+    height: 40px;
+    border-radius: var(--shape-medium, 12px);
+    background: var(--md-sys-color-primary-container);
+    color: var(--md-sys-color-on-primary-container);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    overflow: hidden;
+    flex-shrink: 0;
+    border: 1px solid color-mix(in srgb, var(--md-sys-color-outline-variant) 40%, transparent);
+    box-shadow: var(--elev-1);
+
+    img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: block;
+    }
+
+    .pwa-app-icon-fallback {
+      display: none;
+      font-size: 22px;
+    }
+
+    &.is-icon-broken {
+      img {
+        display: none;
+      }
+      .pwa-app-icon-fallback {
+        display: inline-flex;
+      }
+    }
+  }
+
+  .pwa-dock-heading {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+  }
+
+  .pwa-dock-title-row {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+
+  .pwa-dock-title {
+    margin: 0;
+    font-size: 0.98rem;
+    font-weight: 700;
+    line-height: 1.3;
+    color: var(--md-sys-color-on-surface);
+  }
+
+  .pwa-kernel-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 2px 9px;
+    border-radius: var(--shape-full, 9999px);
+    font-size: 0.7rem;
+    font-weight: 600;
+    line-height: 1.35;
+    white-space: nowrap;
+    background: var(--md-sys-color-secondary-container);
+    color: var(--md-sys-color-on-secondary-container);
+    border: 1px solid color-mix(in srgb, var(--md-sys-color-outline-variant) 40%, transparent);
+
+    .pwa-status-dot {
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      background: currentColor;
+      opacity: 0.85;
+      flex-shrink: 0;
+    }
+
+    &.is-supported {
+      background: color-mix(in srgb, var(--md-sys-color-primary-container) 85%, transparent);
+      color: var(--md-sys-color-on-primary-container);
+      border-color: color-mix(in srgb, var(--md-sys-color-primary) 35%, transparent);
+
+      .pwa-status-dot {
+        background: #2e7d32;
+        opacity: 1;
+
+        html[data-theme="dark"] & {
+          background: #75fbc0;
+        }
+      }
+    }
+
+    &.is-unsupported {
+      background: color-mix(in srgb, var(--md-sys-color-tertiary-container) 75%, transparent);
+      color: var(--md-sys-color-on-tertiary-container);
+      border-color: color-mix(in srgb, var(--md-sys-color-tertiary) 30%, transparent);
+    }
+  }
+
+  .pwa-dock-desc {
+    margin: 0;
+    font-size: 0.78rem;
+    line-height: 1.42;
+    color: var(--md-sys-color-on-surface-variant);
+
+    strong {
+      color: var(--md-sys-color-on-surface);
+      font-weight: 600;
+    }
+  }
+
+  // Primary Action Row (<install> element + fallback trigger)
+  .pwa-install-action-row {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 8px 10px;
+  }
+
+  .pwa-native-install-host {
+    display: inline-flex;
+    align-items: center;
+
+    &[hidden] {
+      display: none !important;
+    }
+
+    &.is-native-active install > * {
+      display: none;
+    }
+  }
+
+  // Declarative <install> element constrained strictly per MDN Permission Elements spec
+  install#pwaInstallElement {
+    display: inline-block;
+    font-family: inherit;
+    font-size: 0.875rem; // Explicitly within CSS [small, xx-large] range
+    font-weight: 600;
+    letter-spacing: 0.01em;
+    line-height: normal;
+    color: var(--md-sys-color-on-primary);
+    background-color: var(--md-sys-color-primary); // Solid opaque color >= 4.5:1 contrast
+    border: 1px solid var(--md-sys-color-primary);
+    border-radius: 9999px;
+    padding: 0.5em 1.2em;
+    min-height: 2.2em;
+    max-height: 3em;
+    opacity: 1;
+    cursor: pointer;
+    vertical-align: middle;
+  }
+
+  .pwa-install-action-btn {
+    padding: 8px 18px;
+    font-size: 0.84rem;
+    font-weight: 600;
+
+    &[hidden] {
+      display: none !important;
+    }
+
+    &.is-dimmed {
+      background: var(--md-sys-color-secondary-container);
+      color: var(--md-sys-color-on-secondary-container);
+      border: 1px solid color-mix(in srgb, var(--md-sys-color-outline-variant) 50%, transparent);
+
+      &:hover {
+        background: color-mix(in srgb, var(--md-sys-color-secondary-container) 88%, var(--md-sys-color-on-secondary-container) 12%);
+        color: var(--md-sys-color-on-secondary-container);
+      }
+    }
+  }
+
+  .pwa-action-note {
+    font-size: 0.74rem;
+    color: var(--md-sys-color-on-surface-variant);
+    line-height: 1.35;
+  }
+
+  // Browser Manual Guide Accordion (<details>)
+  .pwa-guide-details {
+    background: color-mix(in srgb, var(--md-sys-color-surface-container) 78%, transparent);
+    border: 1px solid color-mix(in srgb, var(--md-sys-color-outline-variant) 42%, transparent);
+    border-radius: var(--shape-large, 16px);
+    overflow: hidden;
+
+    &[open] {
+      .pwa-guide-chevron {
+        transform: rotate(180deg);
+      }
+    }
+  }
+
+  .pwa-guide-summary {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 7px 12px;
+    font-size: 0.76rem;
+    font-weight: 600;
+    color: var(--md-sys-color-on-surface);
+    cursor: pointer;
+    list-style: none;
+    user-select: none;
+    transition: background-color var(--dur-short3, 150ms) var(--motion-standard, ease);
+
+    &::-webkit-details-marker {
+      display: none;
+    }
+
+    &:hover {
+      background: color-mix(in srgb, var(--md-sys-color-on-surface) 6%, transparent);
+    }
+
+    &:focus-visible {
+      outline: 2px solid var(--md-sys-color-primary);
+      outline-offset: -2px;
+    }
+
+    .pwa-guide-summary-left {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      min-width: 0;
+
+      .material-symbols-outlined {
+        font-size: 16px;
+        color: var(--md-sys-color-primary);
+        bottom: 0;
+        flex-shrink: 0;
+      }
+    }
+
+    .pwa-guide-chevron {
+      font-size: 18px;
+      color: var(--md-sys-color-on-surface-variant);
+      transition: transform var(--dur-short4, 200ms) var(--motion-standard, ease);
+      bottom: 0;
+      flex-shrink: 0;
+    }
+  }
+
+  .pwa-guide-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 6px;
+    padding: 2px 10px 10px;
+    max-height: min(36dvh, 240px);
+    overflow-y: auto;
+    overscroll-behavior: contain;
+
+    @media (max-width: 340px) {
+      grid-template-columns: 1fr;
+    }
+  }
+
+  .pwa-browser-card {
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+    padding: 7px 9px;
+    border-radius: var(--shape-medium, 10px);
+    background: var(--md-sys-color-surface-container-low);
+    border: 1px solid color-mix(in srgb, var(--md-sys-color-outline-variant) 38%, transparent);
+    transition: border-color var(--dur-short3, 150ms), background-color var(--dur-short3, 150ms);
+
+    &.is-current-browser {
+      order: -1; // Always surface user's active browser first
+      border-color: var(--md-sys-color-primary);
+      background: color-mix(in srgb, var(--md-sys-color-primary-container) 32%, var(--md-sys-color-surface-container-low));
+    }
+
+    .pwa-browser-head {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      font-size: 0.76rem;
+      font-weight: 700;
+      color: var(--md-sys-color-on-surface);
+
+      .pwa-browser-svg {
+        width: 14px;
+        height: 14px;
+        flex-shrink: 0;
+      }
+
+      .pwa-browser-current-tag {
+        display: none;
+        margin-left: auto;
+        padding: 1px 6px;
+        border-radius: var(--shape-full, 9999px);
+        font-size: 0.62rem;
+        font-weight: 600;
+        background: var(--md-sys-color-primary);
+        color: var(--md-sys-color-on-primary);
+      }
+    }
+
+    &.is-current-browser .pwa-browser-current-tag {
+      display: inline-block;
+    }
+
+    .pwa-browser-steps {
+      margin: 0;
+      font-size: 0.7rem;
+      line-height: 1.38;
+      color: var(--md-sys-color-on-surface-variant);
+
+      strong {
+        color: var(--md-sys-color-on-surface);
+        font-weight: 600;
+      }
+    }
+  }
+
+  // Footer Bar (Do not remind again checkbox + Confirm button)
+  .pwa-dock-footer {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding-top: 4px;
+    border-top: 1px solid color-mix(in srgb, var(--md-sys-color-outline-variant) 30%, transparent);
+  }
+
+  // Accessible MD3 Checkbox (44px+ touch target, masked checkmark, focus-visible ring)
+  .pwa-dont-remind-label {
+    display: inline-flex;
+    align-items: center;
+    gap: 10px;
+    min-block-size: 44px;
+    padding-inline-end: 8px;
+    cursor: pointer;
+    user-select: none;
+    font-size: 0.82rem;
+    font-weight: 500;
+    color: var(--md-sys-color-on-surface-variant);
+
+    &:hover {
+      color: var(--md-sys-color-on-surface);
+    }
+  }
+
+  .pwa-checkbox {
+    --checkbox-size: 18px;
+    --checkbox-icon-size: 13px;
+
+    appearance: none;
+    display: inline-grid;
+    place-content: center;
+    inline-size: var(--checkbox-size);
+    aspect-ratio: 1;
+    margin: 0;
+    border: 2px solid var(--md-sys-color-outline);
+    border-radius: 4px;
+    background: transparent;
+    cursor: pointer;
+    flex-shrink: 0;
+    transition:
+      background-color var(--dur-short3, 150ms) ease,
+      border-color var(--dur-short3, 150ms) ease;
+
+    &::before {
+      content: "";
+      inline-size: var(--checkbox-icon-size);
+      aspect-ratio: 1;
+      background-color: var(--md-sys-color-on-primary);
+      -webkit-mask: var(--pwa-check-icon) no-repeat center / contain;
+      mask: var(--pwa-check-icon) no-repeat center / contain;
+      scale: 0;
+
+      @media (forced-colors: active) {
+        background-color: CanvasText;
+      }
+    }
+
+    &:checked {
+      background-color: var(--md-sys-color-primary);
+      border-color: var(--md-sys-color-primary);
+
+      &::before {
+        scale: 1;
+      }
+    }
+
+    &:focus-visible {
+      outline: 2px solid var(--md-sys-color-primary);
+      outline-offset: 2px;
+    }
+
+    &:disabled {
+      cursor: not-allowed;
+      opacity: 0.5;
+    }
+  }
+
+  .pwa-confirm-btn {
+    padding: 7px 20px;
+    min-height: 38px;
+    font-size: 0.84rem;
+    font-weight: 600;
+  }
+
+  // Responsive Alignment matching .floating-island & Navigation Rail
+  @media (max-width: 1100px) and (min-width: 769px) {
+    left: calc(50% + (var(--nav-rail-width, 80px) / 2));
+    width: min(560px, calc(100vw - var(--nav-rail-width, 80px) - 24px));
+  }
+
+  @media (max-width: 768px) {
+    left: 50%;
+    width: 100%;
+    max-width: 560px;
+    padding: 8px 12px calc(10px + env(safe-area-inset-bottom, 0px));
+    gap: 8px;
+    border-radius: var(--shape-large, 20px) var(--shape-large, 20px) 0 0;
+  }
+}
+
+// Keep @starting-style top-level/unscoped per modern CSS guidance
+@starting-style {
+  .pwa-install-dock:not([hidden]):not([data-closing]) {
+    opacity: 0;
+    translate: 0 100%;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .pwa-install-dock .pwa-checkbox::before {
+    transition: scale 150ms ease;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pwa-install-dock {
+    translate: none;
+    transition-duration: 0.1s;
+
+    &:where([hidden], [data-closing]) {
+      translate: none;
+    }
+  }
+
+  @starting-style {
+    .pwa-install-dock:not([hidden]):not([data-closing]) {
+      translate: none;
+    }
+  }
+}
+
+// Hide install UI automatically when launched in standalone PWA display mode
+@media not (display-mode: browser) {
+  .pwa-install-dock {
+    display: none !important;
+  }
+}
+
+// Elevate and align toast directly above the bottom-docked PWA install window
+body.pwa-dock-visible .md-toast {
+  bottom: min(calc(var(--pwa-dock-height, 260px) + 14px), calc(100dvh - 80px));
+  left: calc(50% + (var(--nav-drawer-width, 360px) / 2));
+
+  @media (max-width: 1100px) and (min-width: 769px) {
+    left: calc(50% + (var(--nav-rail-width, 80px) / 2));
+  }
+
+  @media (max-width: 768px) {
+    left: 50%;
+  }
+}

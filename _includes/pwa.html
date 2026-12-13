@@ -10,3 +10,139 @@
     });
   }
 </script>
+
+<!-- MD3 Bottom-Docked Floating PWA Install Window -->
+<aside class="pwa-install-dock"
+       id="pwaInstallDock"
+       role="region"
+       aria-labelledby="pwaInstallDockTitle"
+       aria-describedby="pwaInstallDockDesc"
+       hidden>
+  <div class="pwa-dock-handle" aria-hidden="true"></div>
+
+  <div class="pwa-dock-header">
+    <div class="pwa-app-icon-wrap" id="pwaAppIconWrap">
+      <img src="{{ '/assets/images/icons/icon-192.png' | relative_url }}"
+           alt="{{ site.pwa.short_name | default: site.title }}"
+           width="44"
+           height="44"
+           onerror="this.parentElement.classList.add('is-icon-broken')">
+      <span class="material-symbols-outlined pwa-app-icon-fallback" aria-hidden="true">install_desktop</span>
+    </div>
+
+    <div class="pwa-dock-heading">
+      <div class="pwa-dock-title-row">
+        <h2 class="pwa-dock-title" id="pwaInstallDockTitle">安装 {{ site.pwa.short_name | default: site.title }} PWA 应用</h2>
+        <span class="pwa-kernel-badge" id="pwaKernelBadge">
+          <span class="pwa-status-dot" aria-hidden="true"></span>
+          <span id="pwaKernelBadgeText">检测浏览器内核...</span>
+        </span>
+      </div>
+      <p class="pwa-dock-desc" id="pwaInstallDockDesc">
+        <strong>Chrome / Edge 158+</strong> 可点击一键安装按钮快速安装 PWA；其余浏览器请参照下方指引手动安装。
+      </p>
+    </div>
+  </div>
+
+  <!-- Declarative HTML <install> Element + Fallback Control -->
+  <div class="pwa-install-action-row" id="pwaInstallActionRow">
+    <div class="pwa-native-install-host" id="pwaNativeInstallHost">
+      <install id="pwaInstallElement" lang="{{ site.lang | default: 'zh-CN' }}">
+        <button type="button" class="btn-filled pwa-install-action-btn is-dimmed" id="pwaInlineFallbackBtn">
+          <span class="material-symbols-outlined" aria-hidden="true">install_desktop</span>
+          <span>一键安装 PWA</span>
+        </button>
+      </install>
+    </div>
+
+    <button type="button" class="btn-filled pwa-install-action-btn" id="pwaManualFallbackBtn" hidden>
+      <span class="material-symbols-outlined" aria-hidden="true">install_desktop</span>
+      <span>一键安装 PWA</span>
+    </button>
+
+    <span class="pwa-action-note" id="pwaActionNote"></span>
+  </div>
+
+  <!-- Browser Manual Installation Guides (Chrome, Firefox, Edge, Samsung Internet ONLY) -->
+  <details class="pwa-guide-details" id="pwaGuideDetails">
+    <summary class="pwa-guide-summary">
+      <span class="pwa-guide-summary-left">
+        <span class="material-symbols-outlined" aria-hidden="true">help_outline</span>
+        <span>手动安装指引（Chrome · Firefox · Edge · 三星浏览器）</span>
+      </span>
+      <span class="material-symbols-outlined pwa-guide-chevron" aria-hidden="true">expand_more</span>
+    </summary>
+
+    <div class="pwa-guide-grid">
+      <div class="pwa-browser-card" data-browser="chrome">
+        <div class="pwa-browser-head">
+          <svg class="pwa-browser-svg" viewBox="0 0 24 24" aria-hidden="true">
+            <circle cx="12" cy="12" r="10" fill="none" stroke="currentColor" stroke-width="1.8"/>
+            <circle cx="12" cy="12" r="4.2" fill="var(--md-sys-color-primary)"/>
+            <path d="M12 7.8h8.5M8.3 14.1l-4.2-7.3M15.7 14.1l-4.2 7.3" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>
+          </svg>
+          <span>Chrome</span>
+          <span class="pwa-browser-current-tag">当前</span>
+        </div>
+        <p class="pwa-browser-steps">
+          <strong>桌面</strong>：地址栏右侧「安装」图标或右上角 ⋮ → 安装；<strong>手机</strong>：菜单 ⋮ → <strong>安装应用 / 添加到主屏幕</strong>。
+        </p>
+      </div>
+
+      <div class="pwa-browser-card" data-browser="edge">
+        <div class="pwa-browser-head">
+          <svg class="pwa-browser-svg" viewBox="0 0 24 24" aria-hidden="true">
+            <path fill="var(--md-sys-color-primary)" d="M12 2a10 10 0 1 0 8.9 14.5 7 7 0 0 1-5.4 1.5c-3.4-.5-5.6-3.4-5.2-6.5.2-1.8 1.5-3.2 3.2-3.4 1.5-.2 2.8.8 3 2.1.1.7-.2 1.3-.8 1.6-.4.2-.3.8.2.9 1.6.3 3.4-.4 4.4-1.8A10 10 0 0 0 12 2Z"/>
+          </svg>
+          <span>Edge</span>
+          <span class="pwa-browser-current-tag">当前</span>
+        </div>
+        <p class="pwa-browser-steps">
+          <strong>桌面</strong>：地址栏右侧「应用」图标或右上角 ⋯ → 应用；<strong>手机</strong>：菜单 ≡ → <strong>添加到手机 / 安装</strong>。
+        </p>
+      </div>
+
+      <div class="pwa-browser-card" data-browser="firefox">
+        <div class="pwa-browser-head">
+          <svg class="pwa-browser-svg" viewBox="0 0 24 24" aria-hidden="true">
+            <path fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" d="M19.5 13.5A7.5 7.5 0 1 1 8.4 6.2c.2 2.1 1.4 3.3 3.1 3.5-1-.9-.8-2.7.5-3.9 2.3 1.2 4.3 3 4.8 5.2.9-.5 1.9-.2 2.7 2.5Z"/>
+          </svg>
+          <span>Firefox</span>
+          <span class="pwa-browser-current-tag">当前</span>
+        </div>
+        <p class="pwa-browser-steps">
+          <strong>Android</strong>：菜单 ⋮ → <strong>安装 / 添加到主屏幕</strong>（桌面端 Firefox 暂不直接支持）。
+        </p>
+      </div>
+
+      <div class="pwa-browser-card" data-browser="samsung">
+        <div class="pwa-browser-head">
+          <svg class="pwa-browser-svg" viewBox="0 0 24 24" aria-hidden="true">
+            <circle cx="12" cy="12" r="9.5" fill="none" stroke="currentColor" stroke-width="1.8"/>
+            <ellipse cx="12" cy="12" rx="10.5" ry="4.2" transform="rotate(-24 12 12)" fill="none" stroke="var(--md-sys-color-primary)" stroke-width="1.8"/>
+          </svg>
+          <span>三星浏览器</span>
+          <span class="pwa-browser-current-tag">当前</span>
+        </div>
+        <p class="pwa-browser-steps">
+          点击<strong>地址栏中的安装图标</strong>即可安装；或菜单 ≡ → <strong>添加页面至 → 主屏幕</strong>。
+        </p>
+      </div>
+    </div>
+  </details>
+
+  <!-- Bottom Confirmation Bar -->
+  <div class="pwa-dock-footer">
+    <label class="pwa-dont-remind-label" for="pwaDontRemindCheckbox">
+      <input type="checkbox" class="pwa-checkbox" id="pwaDontRemindCheckbox">
+      <span>不再提示</span>
+    </label>
+
+    <button type="button" class="btn-filled pwa-confirm-btn" id="pwaInstallConfirmBtn">
+      <span class="material-symbols-outlined" aria-hidden="true">check</span>
+      <span>确定</span>
+    </button>
+  </div>
+</aside>
+
+<script src="{{ '/assets/js/pwa-install.js' | relative_url }}?v={{ site.time | date: '%s' }}" defer></script>

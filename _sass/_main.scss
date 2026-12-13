@@ -4739,7 +4739,10 @@ md-navigation-drawer {
   transition: all var(--dur-medium2) var(--motion-standard);
   border: 1px solid color-mix(in srgb, var(--md-sys-color-outline) 20%, transparent);
   text-align: center;
-  white-space: nowrap;
+  width: max-content;
+  max-width: calc(100vw - 32px);
+  white-space: normal;
+  word-break: keep-all;
   
   &.show {
     opacity: 1;

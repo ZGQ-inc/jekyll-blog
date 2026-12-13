@@ -933,7 +933,7 @@ function initPageTransitions() {
 // Ripple Pointer Position Tracking
 function initRipples() {
   document.addEventListener('pointerdown', e => {
-    const el = e.target.closest('.nav-item, .post-card, .social-btn, .color-swatch, .page-btn, #themeDialogBtn, #backToTopBtn, .btn, .action-btn, .mode-btn');
+    const el = e.target.closest('.nav-item, .post-card, .social-btn, .color-swatch, .page-btn, #themeDialogBtn, #backToTopBtn, .btn, .action-btn, .mode-btn, .pwa-install-action-btn, .pwa-confirm-btn');
     if (!el) return;
     const rect = el.getBoundingClientRect();
     el.style.setProperty('--ripple-x', `${((e.clientX - rect.left) / rect.width * 100).toFixed(1)}%`);
