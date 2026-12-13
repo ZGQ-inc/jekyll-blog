@@ -2,6 +2,13 @@ source "https://rubygems.org"
 
 gem "jekyll", "~> 4.3"
 
+# Ruby 3.4+ moved standard library gems (used by Liquid / Jekyll / plugins) to bundled gems
+gem "bigdecimal"
+gem "base64"
+gem "csv"
+gem "logger"
+gem "ostruct"
+
 # Jekyll plugins
 group :jekyll_plugins do
   gem "jekyll-feed", "~> 0.17"
