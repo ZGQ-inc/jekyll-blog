@@ -318,7 +318,7 @@ function initTelegramSpoilers() {
 // ==============================================================================
 function initArticleImages() {
   const articleImgs = document.querySelectorAll(
-    '.article-content img:not([src*=".svg"]):not([src*="badge"]):not([src*="shields.io"]):not([src*="min-tuijian"]):not([src*="min-oss"]):not(.inline-emoji):not(.inline-icon):not(.inline-badge-img)'
+    '.article-content img:not([src*=".svg"]):not([src*="badge"]):not([src*="shields.io"]):not([src*="min-tuijian"]):not([src*="min-oss"]):not(.inline-emoji):not(.inline-icon):not(.inline-badge-img):not(.inline-sticker-img):not(.anim-media-img)'
   );
 
   articleImgs.forEach(img => {
@@ -327,13 +327,15 @@ function initArticleImages() {
       return;
     }
 
-    // Skip inline assets (emojis, icons, badges, favicons)
+    // Skip inline assets (emojis, icons, badges, stickers, animated media, favicons)
     if (
       img.classList.contains('inline-emoji') ||
       img.classList.contains('inline-icon') ||
       img.classList.contains('inline-badge-img') ||
+      img.classList.contains('inline-sticker-img') ||
+      img.classList.contains('anim-media-img') ||
       (img.src && (img.src.includes('/emoji/') || img.src.includes('favicon'))) ||
-      img.closest('.inline-badge, .inline-badge-link, .inline-icon, .inline-emoji')
+      img.closest('.inline-badge, .inline-badge-link, .inline-icon, .inline-emoji, .inline-sticker, .md3-anim-media, .md3-svg-viewer')
     ) {
       return;
     }

@@ -111,10 +111,254 @@
     const btnReset = container.querySelector('.btn-reset');
     const btnCode = container.querySelector('.btn-code');
     const btnFullscreen = container.querySelector('.btn-fullscreen');
+    let btnAnimToggle = container.querySelector('.btn-anim-toggle');
+    let btnAnimReplay = container.querySelector('.btn-anim-replay');
+    const btnAlphaToggle = container.querySelector('.btn-alpha-toggle');
     const copyBtn = container.querySelector('.svg-copy-btn');
     const rawTemplate = container.querySelector('.svg-raw-template');
 
     if (!viewport || !wrapper || !canvas) return;
+
+    const reducedMotionQuery = window.matchMedia
+      ? window.matchMedia('(prefers-reduced-motion: reduce)')
+      : { matches: false, addEventListener: null };
+
+    // Animated SVG detection helper (SMIL elements or CSS @keyframes / animation rules)
+    function detectSvgAnimation(svgEl) {
+      if (!svgEl) return false;
+      if (svgEl.querySelector('animate, animateTransform, animateMotion, animateColor, set')) {
+        return true;
+      }
+      const styles = svgEl.querySelectorAll('style');
+      for (const st of styles) {
+        const txt = st.textContent || '';
+        if (/@keyframes\b|\banimation(?:-name)?\s*:/i.test(txt)) return true;
+      }
+      if (svgEl.querySelector('[style*="animation"]')) return true;
+      try {
+        if (typeof svgEl.getAnimations === 'function' && svgEl.getAnimations({ subtree: true }).length > 0) {
+          return true;
+        }
+      } catch (e) {}
+      return false;
+    }
+
+    function captureImgFreeze(imgEl) {
+      if (!imgEl || !imgEl.complete || imgEl.naturalWidth === 0) return false;
+      let cv = canvas.querySelector('.svg-freeze-canvas');
+      if (!cv) {
+        cv = document.createElement('canvas');
+        cv.className = 'svg-freeze-canvas';
+        cv.setAttribute('aria-hidden', 'true');
+        canvas.appendChild(cv);
+      }
+      try {
+        cv.width = imgEl.naturalWidth;
+        cv.height = imgEl.naturalHeight;
+        const ctx = cv.getContext('2d');
+        if (!ctx) return false;
+        ctx.clearRect(0, 0, cv.width, cv.height);
+        ctx.drawImage(imgEl, 0, 0, cv.width, cv.height);
+        canvas.classList.add('is-img-frozen');
+        return true;
+      } catch (e) {
+        return false;
+      }
+    }
+
+    let isAnimated = container.dataset.animated === 'true';
+    const autoplayEnabled = container.dataset.autoplay !== 'false';
+    let isAnimPlaying = autoplayEnabled && !reducedMotionQuery.matches;
+    let userPausedAnim = !autoplayEnabled;
+    let inViewport = false;
+    let animControlsBound = false;
+
+    function applyAnimState(playing) {
+      isAnimPlaying = playing;
+      container.classList.toggle('is-anim-paused', !playing);
+
+      const inlineSvg = canvas.querySelector('svg');
+      const imgEl = canvas.querySelector('img.svg-canvas-img');
+
+      if (inlineSvg) {
+        try {
+          if (playing) {
+            if (typeof inlineSvg.unpauseAnimations === 'function') inlineSvg.unpauseAnimations();
+          } else {
+            if (typeof inlineSvg.pauseAnimations === 'function') inlineSvg.pauseAnimations();
+          }
+        } catch (e) {}
+      } else if (imgEl) {
+        if (playing) {
+          canvas.classList.remove('is-img-frozen');
+        } else if (!captureImgFreeze(imgEl)) {
+          imgEl.addEventListener('load', () => {
+            if (!isAnimPlaying) captureImgFreeze(imgEl);
+          }, { once: true });
+        }
+      }
+
+      if (btnAnimToggle) {
+        const icon = btnAnimToggle.querySelector('.material-symbols-outlined');
+        if (icon) icon.textContent = playing ? 'pause' : 'play_arrow';
+        const label = playing ? '暂停动画' : '播放动画';
+        btnAnimToggle.title = label;
+        btnAnimToggle.setAttribute('aria-label', label);
+      }
+    }
+
+    function replayAnimation() {
+      userPausedAnim = false;
+      const inlineSvg = canvas.querySelector('svg');
+      const imgEl = canvas.querySelector('img.svg-canvas-img');
+
+      if (inlineSvg) {
+        try {
+          if (typeof inlineSvg.setCurrentTime === 'function') {
+            inlineSvg.setCurrentTime(0);
+          }
+          if (typeof inlineSvg.unpauseAnimations === 'function') {
+            inlineSvg.unpauseAnimations();
+          }
+        } catch (e) {}
+
+        // Restart CSS / WAAPI animations cleanly inside the SVG subtree
+        try {
+          if (typeof inlineSvg.getAnimations === 'function') {
+            inlineSvg.getAnimations({ subtree: true }).forEach((anim) => {
+              anim.cancel();
+              anim.play();
+            });
+          }
+        } catch (e) {}
+      } else if (imgEl && imgEl.src) {
+        canvas.classList.remove('is-img-frozen');
+        const origSrc = imgEl.src;
+        imgEl.src = 'data:image/svg+xml,%3Csvg%20xmlns=%22http://www.w3.org/2000/svg%22%20viewBox=%220%200%201%201%22%3E%3C/svg%3E';
+        requestAnimationFrame(() => {
+          imgEl.src = origSrc;
+        });
+      }
+
+      applyAnimState(true);
+    }
+
+    function ensureAnimatedControls() {
+      if (animControlsBound) return;
+      animControlsBound = true;
+      container.classList.add('is-animated');
+      container.dataset.animated = 'true';
+
+      const barLeft = container.querySelector('.svg-bar-left');
+      if (barLeft && !barLeft.querySelector('.svg-badge-anim')) {
+        const badge = document.createElement('span');
+        badge.className = 'svg-badge svg-badge-anim';
+        badge.title = '包含动态矢量动画 (SMIL / CSS)';
+        badge.innerHTML = '<span class="material-symbols-outlined">animation</span><span>动态 SVG</span>';
+        const dimsBadge = barLeft.querySelector('.svg-badge-dims');
+        if (dimsBadge) barLeft.insertBefore(badge, dimsBadge);
+        else barLeft.appendChild(badge);
+      }
+
+      const actionsBar = container.querySelector('.svg-bar-actions');
+      if (actionsBar && !btnAnimToggle) {
+        btnAnimToggle = document.createElement('button');
+        btnAnimToggle.type = 'button';
+        btnAnimToggle.className = 'svg-action-btn btn-anim-toggle';
+        btnAnimToggle.innerHTML = '<span class="material-symbols-outlined">pause</span>';
+        actionsBar.insertBefore(btnAnimToggle, actionsBar.firstChild);
+      }
+      if (actionsBar && !btnAnimReplay) {
+        btnAnimReplay = document.createElement('button');
+        btnAnimReplay.type = 'button';
+        btnAnimReplay.className = 'svg-action-btn btn-anim-replay';
+        btnAnimReplay.title = '从头重播动画';
+        btnAnimReplay.setAttribute('aria-label', '从头重播动画');
+        btnAnimReplay.innerHTML = '<span class="material-symbols-outlined">replay</span>';
+        actionsBar.insertBefore(btnAnimReplay, btnAnimToggle ? btnAnimToggle.nextSibling : actionsBar.firstChild);
+      }
+
+      if (btnAnimToggle) {
+        btnAnimToggle.addEventListener('click', (e) => {
+          e.preventDefault();
+          e.stopPropagation();
+          if (isAnimPlaying) {
+            userPausedAnim = true;
+            applyAnimState(false);
+          } else {
+            userPausedAnim = false;
+            applyAnimState(true);
+          }
+        });
+      }
+
+      if (btnAnimReplay) {
+        btnAnimReplay.addEventListener('click', (e) => {
+          e.preventDefault();
+          e.stopPropagation();
+          replayAnimation();
+        });
+      }
+
+      // Sync initial play state (start paused until scrolled into view if autoplay=true)
+      applyAnimState(false);
+
+      if ('IntersectionObserver' in window) {
+        const obs = new IntersectionObserver(
+          (entries) => {
+            entries.forEach((entry) => {
+              inViewport = entry.isIntersecting;
+              if (entry.isIntersecting) {
+                if (autoplayEnabled && !userPausedAnim && !reducedMotionQuery.matches && !document.hidden) {
+                  applyAnimState(true);
+                }
+              } else if (isAnimPlaying) {
+                applyAnimState(false);
+              }
+            });
+          },
+          { threshold: 0.15 }
+        );
+        obs.observe(viewport);
+      } else if (autoplayEnabled && !reducedMotionQuery.matches) {
+        applyAnimState(true);
+      }
+
+      document.addEventListener('visibilitychange', () => {
+        if (document.hidden) {
+          if (isAnimPlaying) applyAnimState(false);
+        } else if (inViewport && autoplayEnabled && !userPausedAnim && !reducedMotionQuery.matches) {
+          applyAnimState(true);
+        }
+      });
+
+      if (typeof reducedMotionQuery.addEventListener === 'function') {
+        reducedMotionQuery.addEventListener('change', (ev) => {
+          if (ev.matches) applyAnimState(false);
+          else if (inViewport && autoplayEnabled && !userPausedAnim) applyAnimState(true);
+        });
+      }
+    }
+
+    // Alpha Checkerboard Toggle button
+    if (btnAlphaToggle) {
+      btnAlphaToggle.addEventListener('click', (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        const checkerOn = container.classList.toggle('has-alpha-checkerboard');
+        container.setAttribute('data-alpha', checkerOn ? 'false' : 'true');
+        btnAlphaToggle.classList.toggle('is-active', checkerOn);
+        btnAlphaToggle.title = checkerOn ? '恢复普通画布背景' : '显示透明通道棋盘格';
+        btnAlphaToggle.setAttribute('aria-label', checkerOn ? '恢复普通画布背景' : '显示透明通道棋盘格');
+      });
+    }
+
+    // Check inline SVG immediately
+    const initialInlineSvg = canvas.querySelector('svg');
+    if (isAnimated || detectSvgAnimation(initialInlineSvg)) {
+      isAnimated = true;
+      ensureAnimatedControls();
+    }
 
     let scale = 1;
     let translateX = 0;
@@ -387,6 +631,13 @@
                 container.appendChild(rawTextarea);
               }
               rawTextarea.value = svgText.trim();
+              if (detectSvgAnimation(newSvg)) {
+                isAnimated = true;
+                ensureAnimatedControls();
+                if (inViewport && autoplayEnabled && !userPausedAnim && !reducedMotionQuery.matches) {
+                  applyAnimState(true);
+                }
+              }
             }
           }
         })
@@ -541,6 +792,8 @@
       const viewer = document.createElement('div');
       viewer.className = 'md3-svg-viewer';
       viewer.setAttribute('markdown', '0');
+      viewer.setAttribute('data-alpha', 'true');
+      viewer.setAttribute('data-autoplay', 'true');
       viewer.innerHTML = `
         <div class="svg-window-bar">
           <div class="svg-bar-left">
@@ -553,6 +806,7 @@
             ${dims ? `<span class="svg-badge svg-badge-dims"><span class="material-symbols-outlined">aspect_ratio</span><span>${dims}</span></span>` : ''}
           </div>
           <div class="svg-bar-actions">
+            <button type="button" class="svg-action-btn btn-alpha-toggle" title="显示透明通道棋盘格" aria-label="显示透明通道棋盘格"><span class="material-symbols-outlined">grid_on</span></button>
             <button type="button" class="svg-action-btn btn-zoom-in" title="放大" aria-label="放大"><span class="material-symbols-outlined">zoom_in</span></button>
             <button type="button" class="svg-action-btn btn-zoom-out" title="缩小" aria-label="缩小"><span class="material-symbols-outlined">zoom_out</span></button>
             <button type="button" class="svg-action-btn btn-reset" title="适应窗口" aria-label="适应窗口"><span class="material-symbols-outlined">fit_screen</span></button>

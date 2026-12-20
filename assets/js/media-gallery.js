@@ -162,8 +162,10 @@ document.addEventListener('DOMContentLoaded', () => {
       media.classList.contains('inline-emoji') ||
       media.classList.contains('inline-icon') ||
       media.classList.contains('inline-badge-img') ||
+      media.classList.contains('inline-sticker-img') ||
+      media.classList.contains('anim-media-img') ||
       (media.src && (media.src.includes('/emoji/') || media.src.includes('favicon'))) ||
-      media.closest('.inline-badge, .inline-badge-link, .inline-icon, .inline-emoji')
+      media.closest('.inline-badge, .inline-badge-link, .inline-icon, .inline-emoji, .inline-sticker, .md3-anim-media, .md3-svg-viewer')
     ) {
       return;
     }
@@ -256,6 +258,10 @@ document.addEventListener('DOMContentLoaded', () => {
     
     contentWrapper.innerHTML = '';
     const clone = prepareLightboxClone(media);
+    const hasChecker = media.classList.contains('has-alpha-checkerboard') ||
+      media.getAttribute('data-alpha') === 'false' ||
+      !!media.closest('.has-alpha-checkerboard, [data-alpha="false"]');
+    contentWrapper.classList.toggle('has-alpha-checkerboard', hasChecker);
     contentWrapper.appendChild(clone);
     
     lightbox.classList.add('open');
@@ -279,8 +285,10 @@ document.addEventListener('DOMContentLoaded', () => {
         media.classList.contains('inline-emoji') ||
         media.classList.contains('inline-icon') ||
         media.classList.contains('inline-badge-img') ||
+        media.classList.contains('inline-sticker-img') ||
+        media.classList.contains('anim-media-img') ||
         (media.src && (media.src.includes('/emoji/') || media.src.includes('favicon'))) ||
-        media.closest('.inline-badge, .inline-badge-link, .inline-icon, .inline-emoji')
+        media.closest('.inline-badge, .inline-badge-link, .inline-icon, .inline-emoji, .inline-sticker, .md3-anim-media, .md3-svg-viewer')
       ) return;
       media.style.cursor = 'zoom-in';
       media.dataset.lightboxIndex = allMediaArray.length;
@@ -298,6 +306,10 @@ document.addEventListener('DOMContentLoaded', () => {
     currentLightboxIndex = -1;
     contentWrapper.innerHTML = '';
     const clone = prepareLightboxClone(mediaEl);
+    const hasChecker = mediaEl.classList.contains('has-alpha-checkerboard') ||
+      mediaEl.getAttribute('data-alpha') === 'false' ||
+      !!(mediaEl.closest && mediaEl.closest('.has-alpha-checkerboard, [data-alpha="false"]'));
+    contentWrapper.classList.toggle('has-alpha-checkerboard', hasChecker);
     contentWrapper.appendChild(clone);
 
     lightbox.classList.add('open');

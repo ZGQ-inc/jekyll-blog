@@ -2763,7 +2763,7 @@ a.chip-primary, a.chip-tonal, a.chip-outlined {
     &[src*="badge"],
     &[src*="min-tuijian"],
     &[src*="min-oss"],
-    &[src*=".svg"] {
+    &[src*=".svg"]:not(.inline-sticker-img):not(.anim-media-img):not(.no-viewer):not(.svg-canvas-img) {
       display: inline-block !important;
       vertical-align: middle !important;
       margin: 0 3px !important;
@@ -2786,7 +2786,7 @@ a.chip-primary, a.chip-tonal, a.chip-outlined {
     animation: lqip-sk-harmonic var(--lqip-sweep-speed, 2.8s) ease-in-out infinite;
     transition: background-color 0.6s ease;
 
-    &:has(.inline-emoji, .inline-icon, .inline-badge-img, [src*="emoji"], [src*="favicon"]) {
+    &:has(.inline-emoji, .inline-icon, .inline-badge-img, .inline-sticker-img, [src*="emoji"], [src*="favicon"]) {
       display: inline !important;
       margin: 0 !important;
       padding: 0 !important;

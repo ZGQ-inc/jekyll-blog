@@ -11,7 +11,15 @@ document.addEventListener('DOMContentLoaded', () => {
     const isVideo = media.tagName === 'VIDEO';
 
     const wrapper = document.createElement('div');
-    wrapper.className = `md3-media-player ${isVideo ? 'md3-media-video' : 'md3-media-audio'}`;
+    const alphaVal = media.getAttribute('data-alpha') || media.getAttribute('alpha');
+    const isAlphaFalse = alphaVal && ['false', '0', 'no', 'off'].includes(alphaVal.trim().toLowerCase());
+    wrapper.className = `md3-media-player ${isVideo ? 'md3-media-video' : 'md3-media-audio'}${isAlphaFalse ? ' has-alpha-checkerboard' : ''}`;
+    if (isVideo) {
+      wrapper.setAttribute('data-alpha', isAlphaFalse ? 'false' : 'true');
+      if (media.hasAttribute('data-autoplay')) {
+        wrapper.setAttribute('data-autoplay', media.getAttribute('data-autoplay'));
+      }
+    }
     media.parentNode.insertBefore(wrapper, media);
     
     let audioBody;
@@ -76,15 +84,50 @@ document.addEventListener('DOMContentLoaded', () => {
     const volumeBtn = document.createElement('button');
     volumeBtn.className = 'media-btn volume-btn';
     volumeBtn.title = '静音/恢复';
-    volumeBtn.innerHTML = '<span class="material-symbols-outlined">volume_up</span>';
+    const syncVolumeIcon = () => {
+      const isMuted = media.muted || media.volume === 0;
+      volumeBtn.innerHTML = `<span class="material-symbols-outlined">${isMuted ? 'volume_off' : 'volume_up'}</span>`;
+      volumeBtn.title = isMuted ? '取消静音' : '静音';
+      volumeBtn.setAttribute('aria-label', isMuted ? '取消静音' : '静音');
+    };
+    const rawAutoplayAttr = media.hasAttribute('data-autoplay')
+      ? media.getAttribute('data-autoplay')
+      : (media.hasAttribute('autoplay') ? media.getAttribute('autoplay') : null);
+    const wantsAutoplay = rawAutoplayAttr !== null && ['true', '1', 'yes', 'on', '', 'autoplay'].includes(rawAutoplayAttr.trim().toLowerCase());
+    if (isVideo && wantsAutoplay) {
+      media.muted = true;
+      media.defaultMuted = true;
+    }
+    syncVolumeIcon();
 
     controls.appendChild(playBtn);
     controls.appendChild(progressContainer);
     controls.appendChild(timeDisplay);
     controls.appendChild(volumeBtn);
 
+    let alphaToggleBtn;
     let fullscreenBtn;
     if (isVideo) {
+      const isWebm = (media.dataset.videoFormat === 'webm') || /\.webm(?:[?#]|$)/i.test(media.currentSrc || media.getAttribute('src') || '');
+      if (isAlphaFalse || isWebm || media.hasAttribute('data-alpha')) {
+        alphaToggleBtn = document.createElement('button');
+        alphaToggleBtn.type = 'button';
+        alphaToggleBtn.className = `media-btn alpha-btn${isAlphaFalse ? ' is-active' : ''}`;
+        alphaToggleBtn.title = isAlphaFalse ? '恢复透明背景' : '显示透明棋盘格';
+        alphaToggleBtn.setAttribute('aria-label', isAlphaFalse ? '恢复透明背景' : '显示透明通道棋盘格');
+        alphaToggleBtn.innerHTML = '<span class="material-symbols-outlined">grid_on</span>';
+        alphaToggleBtn.addEventListener('click', (e) => {
+          e.stopPropagation();
+          const checkerOn = wrapper.classList.toggle('has-alpha-checkerboard');
+          wrapper.setAttribute('data-alpha', checkerOn ? 'false' : 'true');
+          media.setAttribute('data-alpha', checkerOn ? 'false' : 'true');
+          alphaToggleBtn.classList.toggle('is-active', checkerOn);
+          alphaToggleBtn.title = checkerOn ? '恢复透明背景' : '显示透明棋盘格';
+          alphaToggleBtn.setAttribute('aria-label', checkerOn ? '恢复透明背景' : '显示透明通道棋盘格');
+        });
+        controls.appendChild(alphaToggleBtn);
+      }
+
       fullscreenBtn = document.createElement('button');
       fullscreenBtn.className = 'media-btn fullscreen-btn';
       fullscreenBtn.title = '全屏';
@@ -198,12 +241,9 @@ document.addEventListener('DOMContentLoaded', () => {
 
     volumeBtn.addEventListener('click', () => {
       media.muted = !media.muted;
-      if (media.muted || media.volume === 0) {
-        volumeBtn.innerHTML = '<span class="material-symbols-outlined">volume_off</span>';
-      } else {
-        volumeBtn.innerHTML = '<span class="material-symbols-outlined">volume_up</span>';
-      }
+      syncVolumeIcon();
     });
+    media.addEventListener('volumechange', syncVolumeIcon);
 
     if (isVideo) {
       const toggleFullscreen = () => {

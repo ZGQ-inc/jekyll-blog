@@ -56,6 +56,8 @@ module Jekyll
         'zoom' => true,
         'fullscreen' => true,
         'view_source' => true,
+        'alpha' => true,
+        'autoplay' => true,
         'is_plain_code' => false
       }
 
@@ -105,10 +107,26 @@ module Jekyll
           config['fullscreen'] = !%w[false 0 no off].include?(val.downcase)
         when 'source', 'code', 'view_source'
           config['view_source'] = !%w[false 0 no hide off].include?(val.downcase)
+        when 'alpha'
+          config['alpha'] = !%w[false 0 no off].include?(val.downcase)
+        when 'autoplay', 'animate'
+          config['autoplay'] = !%w[false 0 no off].include?(val.downcase)
         end
       end
 
+      if s =~ /(?:^|\s|\.)(?:no-alpha|noalpha)(?=\s|$)/i
+        config['alpha'] = false
+      end
+
       config
+    end
+
+    def self.animated_svg?(svg_code)
+      return false if svg_code.nil? || svg_code.empty?
+
+      !!(svg_code =~ /<(?:animate|animateTransform|animateMotion|animateColor|set)\b/i ||
+         svg_code =~ /@keyframes\b/i ||
+         svg_code =~ /\banimation(?:-name)?\s*:/i)
     end
 
     def self.extract_metadata(svg_code)
@@ -235,6 +253,9 @@ module Jekyll
 
       # Metadata auto-extraction
       auto_title, auto_dims = extract_metadata(display_svg)
+      is_animated = animated_svg?(display_svg)
+      alpha_enabled = config['alpha'] != false
+      autoplay_enabled = config['autoplay'] != false
       fallback_filename_title = if is_src_mode
                                   File.basename(config['src'].split('?').first.split('#').first, '.svg')
                                       .gsub(/[-_]+/, ' ')
@@ -244,6 +265,17 @@ module Jekyll
                                 end
       title = config['title'] || auto_title || fallback_filename_title || 'SVG 矢量图形'
       dims = auto_dims
+
+      badge_anim = if is_animated
+                     <<~HTML.strip
+                       <span class="svg-badge svg-badge-anim" title="包含动态矢量动画 (SMIL / CSS)">
+                         <span class="material-symbols-outlined">animation</span>
+                         <span>动态 SVG</span>
+                       </span>
+                     HTML
+                   else
+                     ''
+                   end
 
       badge_dims = if dims
                      <<~HTML.strip
@@ -255,6 +287,30 @@ module Jekyll
                    else
                      ''
                    end
+
+      anim_buttons = if is_animated
+                       <<~HTML.strip
+                         <button type="button" class="svg-action-btn btn-anim-toggle" title="#{autoplay_enabled ? '暂停动画' : '播放动画'}" aria-label="#{autoplay_enabled ? '暂停动画' : '播放动画'}">
+                           <span class="material-symbols-outlined">#{autoplay_enabled ? 'pause' : 'play_arrow'}</span>
+                         </button>
+                         <button type="button" class="svg-action-btn btn-anim-replay" title="从头重播动画" aria-label="从头重播动画">
+                           <span class="material-symbols-outlined">replay</span>
+                         </button>
+                       HTML
+                     else
+                       ''
+                     end
+
+      alpha_btn = <<~HTML.strip
+        <button type="button" class="svg-action-btn btn-alpha-toggle#{alpha_enabled ? '' : ' is-active'}" title="#{alpha_enabled ? '显示透明通道棋盘格' : '恢复普通画布背景'}" aria-label="#{alpha_enabled ? '显示透明通道棋盘格' : '恢复普通画布背景'}">
+          <span class="material-symbols-outlined">grid_on</span>
+        </button>
+      HTML
+
+      viewer_classes = ['md3-svg-viewer']
+      viewer_classes << 'is-animated' if is_animated
+      viewer_classes << 'is-anim-paused' if is_animated && !autoplay_enabled
+      viewer_classes << 'has-alpha-checkerboard' unless alpha_enabled
 
       viewer_id = "svg-viewer-#{counter}-#{SecureRandom.hex(3)}"
       escaped_raw = CGI.escapeHTML(display_svg)
@@ -317,7 +373,7 @@ module Jekyll
                       end
 
       "\n\n" + <<~HTML.strip + "\n\n"
-        <div class="md3-svg-viewer" id="#{viewer_id}" style="width: #{config['width']}; max-width: 100%;" data-initial-height="#{config['height']}" markdown="0">
+        <div class="#{viewer_classes.join(' ')}" id="#{viewer_id}" style="width: #{config['width']}; max-width: 100%;" data-initial-height="#{config['height']}" data-alpha="#{alpha_enabled ? 'true' : 'false'}" data-autoplay="#{autoplay_enabled ? 'true' : 'false'}" data-animated="#{is_animated ? 'true' : 'false'}" markdown="0">
           <!-- Window Bar -->
           <div class="svg-window-bar">
             <div class="svg-bar-left">
@@ -327,9 +383,12 @@ module Jekyll
                 <span class="material-symbols-outlined">gesture</span>
                 <span>SVG 矢量图</span>
               </span>
+              #{badge_anim}
               #{badge_dims}
             </div>
             <div class="svg-bar-actions">
+              #{anim_buttons}
+              #{alpha_btn}
               #{zoom_buttons}
               #{source_btn}
               #{fullscreen_btn}
@@ -439,8 +498,8 @@ Jekyll::Hooks.register [:posts, :pages, :documents], :pre_render do |doc|
     img_title = ($~[:title1] || $~[:title2]).to_s.strip
     ial_str = ($~[:ial1] || $~[:ial2]).to_s.strip
 
-    # Check for opt-out class or attribute in Kramdown IAL (e.g. {: .no-viewer } or {: .plain })
-    if ial_str =~ /(?:\.no-viewer|\.plain|\.no-svg-viewer|\bno-viewer\b|\bplain\b)/i
+    # Check for opt-out class or attribute in Kramdown IAL (e.g. {: .no-viewer }, {: .plain }, or {: .sticker })
+    if ial_str =~ /(?:\.no-viewer|\.plain|\.no-svg-viewer|\.sticker|\.inline-sticker|\bno-viewer\b|\bplain\b)/i
       match
     else
       config = Jekyll::SvgViewer.parse_params(ial_str, global_config)

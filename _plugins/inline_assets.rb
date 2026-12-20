@@ -3,6 +3,7 @@
 require 'cgi'
 require 'uri'
 require 'nokogiri'
+require 'securerandom'
 
 module Jekyll
   module InlineAssets
@@ -157,10 +158,176 @@ module Jekyll
     # Helper to parse key-value attributes from tag markup
     def self.parse_params(markup)
       params = {}
-      markup.scan(/(\w+)=(?:["']([^"']*)["']|(\S+))/) do |key, val1, val2|
+      markup.scan(/([a-zA-Z_][a-zA-Z0-9_-]*)=(?:["']([^"']*)["']|(\S+))/) do |key, val1, val2|
         params[key.downcase] = val1 || val2
       end
       params
+    end
+
+    def self.truthy?(val, default = true)
+      return default if val.nil?
+      s = val.to_s.strip.downcase
+      return true if s.empty? || %w[true 1 yes on].include?(s)
+      return false if %w[false 0 no off].include?(s)
+
+      default
+    end
+
+    # Locate a local sticker asset (.webp or .svg only — GIF intentionally excluded)
+    def self.resolve_sticker(name, site_source = Dir.pwd)
+      clean = name.to_s.strip.sub(/^local:/i, '').sub(%r{^/}, '').sub(%r{^assets/(?:stickers|icons)/}, '')
+      return [nil, nil, 'gif'] if clean =~ /\.gif(?:[?#]|$)/i
+
+      root = File.expand_path(site_source)
+      search_dirs = ['assets/stickers', 'assets/icons']
+      candidates = []
+
+      if clean.include?('.')
+        search_dirs.each do |dir|
+          candidates << File.join(root, dir, clean)
+        end
+        candidates << File.join(root, clean)
+      else
+        search_dirs.each do |dir|
+          %w[webp svg].each do |ext|
+            candidates << File.join(root, dir, "#{clean}.#{ext}")
+          end
+        end
+      end
+
+      candidates.each do |disk_path|
+        expanded = File.expand_path(disk_path.split('?').first.split('#').first)
+        next unless expanded.start_with?("#{root}#{File::SEPARATOR}") && File.file?(expanded)
+
+        rel_url = '/' + expanded.sub(/^#{Regexp.escape(root)}#{Regexp.escape(File::SEPARATOR)}/, '').tr('\\', '/')
+        fmt = File.extname(expanded).sub(/^\./, '').downcase
+        return [rel_url, expanded, fmt] if %w[webp svg].include?(fmt)
+      end
+
+      [nil, nil, nil]
+    end
+
+    # Scope internal IDs and <style> selectors in an inline SVG sticker to prevent collisions
+    def self.scope_inline_svg(raw_svg, uid)
+      svg = raw_svg.to_s.strip
+      svg = svg.sub(/\A\s*<\?xml[^?]*\?>/i, '')
+      svg = svg.sub(/\A\s*<!DOCTYPE[^>]*>/i, '')
+      svg = svg.gsub(/<script\b[^>]*>.*?<\/script>/im, '')
+      svg.strip!
+
+      # Collect all declared id attributes inside the SVG
+      ids = svg.scan(/\bid\s*=\s*["']([^"']+)["']/i).flatten.uniq
+      ids.each do |orig_id|
+        next if orig_id.empty?
+        scoped = "#{uid}-#{orig_id}"
+        esc = Regexp.escape(orig_id)
+        svg = svg.gsub(/\bid\s*=\s*(["'])#{esc}\1/, "id=\\1#{scoped}\\1")
+        svg = svg.gsub(/url\(\s*##{esc}\s*\)/, "url(##{scoped})")
+        svg = svg.gsub(/((?:xlink:)?href\s*=\s*["'])##{esc}(["'])/, "\\1##{scoped}\\2")
+        svg = svg.gsub(/(\bbegin\s*=\s*["'])#{esc}\./, "\\1#{scoped}.")
+        svg = svg.gsub(/(\bend\s*=\s*["'])#{esc}\./, "\\1#{scoped}.")
+      end
+
+      # Prefix <style> selectors with #<uid> so rules never leak outside the sticker
+      svg = svg.gsub(%r{(<style\b[^>]*>)(.*?)(</style>)}im) do
+        open_tag = Regexp.last_match(1)
+        css_body = Regexp.last_match(2).gsub(%r{/\*.*?\*/}m, '')
+        close_tag = Regexp.last_match(3)
+
+        scoped_css = css_body.gsub(/(^|[}\s])([^{}@]+)\{/) do
+          prefix = Regexp.last_match(1)
+          selector_group = Regexp.last_match(2)
+          if selector_group.strip.empty? || selector_group.strip =~ /^(?:from|to|[\d.]+%)(?:\s*,\s*(?:from|to|[\d.]+%))*$/i
+            "#{prefix}#{selector_group}{"
+          else
+            rewritten = selector_group.split(',').map do |sel|
+              s = sel.strip
+              next s if s.empty? || s.start_with?('@') || s.start_with?("##{uid}")
+              s == ':root' || s == 'svg' ? "##{uid}" : "##{uid} #{s}"
+            end.join(', ')
+            "#{prefix}#{rewritten} {"
+          end
+        end
+        "#{open_tag}#{scoped_css}#{close_tag}"
+      end
+
+      # Ensure root <svg> has our unique id and accessible focusable="false"
+      svg = svg.sub(/<svg\b([^>]*)>/i) do
+        attrs = Regexp.last_match(1)
+        attrs = attrs.gsub(/\s+id\s*=\s*["'][^"']*["']/i, '')
+        %(<svg id="#{uid}"#{attrs} aria-hidden="true" focusable="false">)
+      end
+
+      svg
+    end
+
+    def self.render_sticker(markup, site_source = Dir.pwd)
+      params = parse_params(markup)
+      quoted_match = markup.match(/^["']([^"']+)["']/)
+      first_token = quoted_match ? quoted_match[1] : markup.split(/\s+/).first.to_s.strip
+
+      raw_target = params['url'] || params['src'] || first_token
+      size = params['size'] || '2em'
+      size_css = size =~ /[a-zA-Z%]/ ? size : "#{size}px"
+      alpha = truthy?(params['alpha'], true)
+      autoplay = truthy?(params['autoplay'], true)
+      label = params['label'] || params['text']
+      link = params['link'] || params['href']
+      title = params['title'] || params['alt'] || (label || raw_target.sub(/^local:/i, ''))
+      extra_class = params['class'].to_s.strip
+
+      if raw_target =~ /\.gif(?:[?#]|$)/i
+        return %(<span class="inline-media-unsupported" title="GIF 格式不受支持">暂不支持 GIF 贴纸（请使用 WebP / SVG）</span>)
+      end
+
+      sticker_url = nil
+      disk_path = nil
+      fmt = nil
+
+      if raw_target =~ %r{^(?:https?://|//)}i
+        sticker_url = raw_target
+        fmt = raw_target =~ /\.svg(?:[?#]|$)/i ? 'svg' : 'webp'
+      elsif raw_target.start_with?('local:') || !raw_target.include?('/')
+        sticker_url, disk_path, fmt = resolve_sticker(raw_target, site_source)
+        return %(<span class="inline-media-unsupported" title="GIF 格式不受支持">暂不支持 GIF 贴纸（请使用 WebP / SVG）</span>) if fmt == 'gif'
+        unless sticker_url
+          clean_name = raw_target.sub(/^local:/i, '')
+          return %(<span class="inline-sticker-missing" title="未找到贴纸: #{CGI.escapeHTML(clean_name)}">[sticker:#{CGI.escapeHTML(clean_name)}]</span>)
+        end
+      else
+        sticker_url = raw_target
+        rel = raw_target.split('?').first.split('#').first.sub(%r{^/}, '')
+        root = File.expand_path(site_source)
+        candidate = File.expand_path(rel, root)
+        disk_path = candidate if candidate.start_with?("#{root}#{File::SEPARATOR}") && File.file?(candidate)
+        fmt = sticker_url =~ /\.svg(?:[?#]|$)/i ? 'svg' : 'webp'
+      end
+
+      classes = ['inline-sticker', "sticker-format-#{fmt}"]
+      classes << 'has-label' if label && !label.empty?
+      classes << 'has-alpha-checkerboard' unless alpha
+      classes << 'is-paused'
+      classes << extra_class unless extra_class.empty?
+
+      placeholder = 'data:image/svg+xml,%3Csvg%20xmlns=%22http://www.w3.org/2000/svg%22%20viewBox=%220%200%201%201%22%3E%3C/svg%3E'
+
+      inner_media = if fmt == 'svg' && disk_path && File.file?(disk_path)
+                      uid = "stk-#{SecureRandom.hex(4)}"
+                      raw_svg = File.read(disk_path, encoding: 'utf-8')
+                      scoped = scope_inline_svg(raw_svg, uid)
+                      %(<span class="inline-sticker-svg-box" style="--sticker-size: #{CGI.escapeHTML(size_css)};">#{scoped}</span>)
+                    else
+                      %(<img class="inline-sticker-img" src="#{placeholder}" data-src="#{CGI.escapeHTML(sticker_url)}" alt="#{CGI.escapeHTML(title)}" loading="lazy" decoding="async" style="--sticker-size: #{CGI.escapeHTML(size_css)};" />)
+                    end
+
+      label_html = label && !label.empty? ? %(<span class="sticker-label">#{CGI.escapeHTML(label)}</span>) : ''
+      sticker_html = %(<span class="#{classes.join(' ')}" data-sticker="true" data-sticker-format="#{fmt}" data-autoplay="#{autoplay ? 'true' : 'false'}" data-alpha="#{alpha ? 'true' : 'false'}" data-src="#{CGI.escapeHTML(sticker_url)}" data-play-state="paused" title="#{CGI.escapeHTML(title)}" style="--sticker-size: #{CGI.escapeHTML(size_css)};" role="img" aria-label="#{CGI.escapeHTML(title)}">#{inner_media}#{label_html}</span>)
+
+      if link && !link.empty?
+        %(<a href="#{CGI.escapeHTML(link)}" target="_blank" rel="noopener noreferrer" class="inline-sticker-link">#{sticker_html}</a>)
+      else
+        sticker_html
+      end
     end
   end
 
@@ -409,11 +576,35 @@ module Jekyll
       end
     end
   end
+
+  # ============================================================================
+  # Liquid Tag: {% sticker ... %}
+  # Badge-like dynamic sticker supporting animated WebP & SVG (NO GIF).
+  # Automatically plays when the user is about to scroll to it (rootMargin: 240px).
+  # Usage:
+  #   {% sticker local:wave %}
+  #   {% sticker local:pulse.svg size="2.4em" label="LIVE" %}
+  #   {% sticker "/assets/stickers/cat.webp" size="56px" alpha="false" %}
+  #   {% sticker url="https://example.com/party.webp" size="48px" link="https://example.com" %}
+  # ============================================================================
+  class StickerTag < Liquid::Tag
+    def initialize(tag_name, markup, tokens)
+      super
+      @markup = markup.strip
+    end
+
+    def render(context)
+      site = context.registers[:site]
+      site_source = site ? site.source : Dir.pwd
+      InlineAssets.render_sticker(@markup, site_source)
+    end
+  end
 end
 
 Liquid::Template.register_tag('icon', Jekyll::IconTag)
 Liquid::Template.register_tag('badge', Jekyll::BadgeTag)
 Liquid::Template.register_tag('emoji', Jekyll::EmojiTag)
+Liquid::Template.register_tag('sticker', Jekyll::StickerTag)
 
 # ==============================================================================
 # Post-Convert Hook for Emoji & Icon Shortcodes and Badge Auto-Alignment
@@ -430,8 +621,10 @@ Jekyll::Hooks.register [:posts, :pages, :documents], :post_convert do |doc|
   # 1. Auto-tag Shields.io & external badge images with .inline-badge-img and inline dimensions
   html.css('img').each do |img|
     src = img['src'].to_s
+    current_class = img['class'].to_s
+    next if current_class.include?('inline-sticker-img') || img.ancestors('.inline-sticker').any?
+
     if src.include?('shields.io') || src.include?('badge.fury.io') || src.include?('badgen.net')
-      current_class = img['class'].to_s
       unless current_class.include?('inline-badge-img')
         img['class'] = [current_class, 'inline-badge-img'].reject(&:empty?).join(' ')
         modified = true
@@ -443,7 +636,8 @@ Jekyll::Hooks.register [:posts, :pages, :documents], :post_convert do |doc|
   end
 
   # 2. Process shortcodes ONLY in pure text nodes outside of code blocks, math, and scripts
-  text_nodes = html.xpath('.//text()[not(ancestor::pre or ancestor::code or ancestor::script or ancestor::style or ancestor::kbd or ancestor::textarea or ancestor::*[contains(@class, "katex")])]')
+  text_nodes = html.xpath('.//text()[not(ancestor::pre or ancestor::code or ancestor::script or ancestor::style or ancestor::kbd or ancestor::textarea or ancestor::*[contains(@class, "katex")] or ancestor::*[contains(@class, "inline-sticker")])]')
+  site_source = doc.site ? doc.site.source : Dir.pwd
 
   emoji_style = 'height: 1.25em !important; width: 1.25em !important; max-width: 1.25em !important; max-height: 1.25em !important; vertical-align: -0.22em !important; display: inline-block !important; object-fit: contain !important; margin: 0 0.15em !important; box-shadow: none !important; border-radius: 0 !important;'
   icon_style = 'height: 1.15em !important; width: 1.15em !important; max-width: 1.15em !important; max-height: 1.15em !important; vertical-align: -0.18em !important; display: inline-flex !important; object-fit: contain !important; margin: 0 0.1em !important; box-shadow: none !important;'
@@ -466,6 +660,17 @@ Jekyll::Hooks.register [:posts, :pages, :documents], :post_convert do |doc|
     replaced = replaced.gsub(/:icon-([a-zA-Z0-9_]+):/) do |_m|
       name = $1.downcase
       %(<span class="inline-icon material-symbols-outlined" title="#{name}" aria-hidden="true">#{name}</span>)
+    end
+
+    # B2. Local dynamic sticker shortcodes: :sticker-wave:, :sticker-pulse:
+    replaced = replaced.gsub(/:sticker-([a-zA-Z0-9_\.\-]+):/) do |match|
+      name = $1
+      url, _disk, fmt = Jekyll::InlineAssets.resolve_sticker(name, site_source)
+      if url && %w[webp svg].include?(fmt)
+        Jekyll::InlineAssets.render_sticker("local:#{name}", site_source)
+      else
+        match
+      end
     end
 
     # C. GitHub & Common Emoji shortcodes: :octocat:, :shipit:, :tada:, :rocket:, etc.

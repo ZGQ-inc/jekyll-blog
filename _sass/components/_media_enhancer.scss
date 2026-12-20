@@ -1,0 +1,490 @@
+// ==============================================================================
+// Material Design 3 Enhanced Media Component
+// - Theme-aware Alpha Checkerboard (when alpha="false"; default alpha="true")
+// - MP4 / WebM autoplay (muted, scroll-to-play, ambient floating controls)
+// - Animated WebP / AVIF viewer (scroll-to-play, canvas freeze, replay, alpha)
+// - Animated WebP / SVG inline stickers (badge-like, near-viewport autoplay)
+// ==============================================================================
+
+// Theme-adaptive checkerboard color tokens (update automatically with data-color & data-theme)
+:root {
+  --alpha-checker-size: 16px;
+  --alpha-checker-a: color-mix(in oklab, var(--md-sys-color-primary) 5%, var(--md-sys-color-surface-container-lowest));
+  --alpha-checker-b: color-mix(in oklab, var(--md-sys-color-primary) 17%, var(--md-sys-color-surface-container-low));
+}
+
+html[data-theme="dark"] {
+  --alpha-checker-a: color-mix(in oklab, var(--md-sys-color-primary) 6%, var(--md-sys-color-surface-container-lowest));
+  --alpha-checker-b: color-mix(in oklab, var(--md-sys-color-primary) 20%, var(--md-sys-color-surface-container-high));
+}
+
+@mixin alpha-checkerboard($size: var(--alpha-checker-size, 16px)) {
+  background-color: var(--alpha-checker-a) !important;
+  background-image: repeating-conic-gradient(
+    var(--alpha-checker-b) 0 25%,
+    var(--alpha-checker-a) 0 50%
+  ) !important;
+  background-size: #{$size} #{$size} !important;
+  background-position: 0 0 !important;
+}
+
+.has-alpha-checkerboard:not(.md3-svg-viewer):not(video),
+img[data-alpha="false"] {
+  @include alpha-checkerboard(var(--alpha-checker-size, 16px));
+}
+
+// ==============================================================================
+// 1. Enhanced <video> (MP4 / WebM) Autoplay & Alpha Support
+// ==============================================================================
+.md3-media-player.md3-media-video {
+  background: transparent;
+
+  &[data-alpha="false"],
+  &.has-alpha-checkerboard {
+    @include alpha-checkerboard(18px);
+    border: 1px solid color-mix(in oklab, var(--md-sys-color-outline-variant) 50%, transparent);
+  }
+
+  &.is-fullscreen.has-alpha-checkerboard,
+  &.is-fullscreen[data-alpha="false"] {
+    @include alpha-checkerboard(24px);
+    border: none;
+  }
+
+  // Transparent background for video element itself so WebM VP9/AV1 alpha shows through
+  video {
+    background: transparent !important;
+    background-image: none !important;
+  }
+
+  // Ambient autoplay mode (no full control bar) — sleek compact corner controls
+  &.is-ambient-autoplay {
+    display: flex;
+    width: fit-content;
+    max-width: 100%;
+    margin: 1.5em auto;
+    border-radius: var(--shape-large, 16px);
+    overflow: hidden;
+    box-shadow: var(--elev-1);
+
+    video {
+      width: 100%;
+      max-height: 80vh;
+      display: block;
+    }
+
+    .ambient-video-controls {
+      position: absolute;
+      top: 12px;
+      right: 12px;
+      z-index: 12;
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding: 4px;
+      border-radius: var(--shape-full, 9999px);
+      background: color-mix(in oklab, var(--md-sys-color-surface-container-high) 78%, transparent);
+      backdrop-filter: blur(12px) saturate(140%);
+      -webkit-backdrop-filter: blur(12px) saturate(140%);
+      border: 1px solid color-mix(in oklab, var(--md-sys-color-outline-variant) 45%, transparent);
+      box-shadow: var(--elev-2);
+    }
+
+    .ambient-video-badge {
+      position: absolute;
+      top: 12px;
+      left: 12px;
+      z-index: 12;
+      padding: 2px 8px;
+      border-radius: var(--shape-full, 9999px);
+      font-size: 0.68rem;
+      font-weight: 700;
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+      background: color-mix(in oklab, var(--md-sys-color-surface-container-high) 78%, transparent);
+      color: var(--md-sys-color-on-surface);
+      backdrop-filter: blur(10px);
+      -webkit-backdrop-filter: blur(10px);
+      border: 1px solid color-mix(in oklab, var(--md-sys-color-outline-variant) 40%, transparent);
+      pointer-events: none;
+      user-select: none;
+    }
+
+    .ambient-ctrl-btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 32px;
+      height: 32px;
+      border: none;
+      border-radius: 50%;
+      background: transparent;
+      color: var(--md-sys-color-on-surface);
+      cursor: pointer;
+      transition: background-color var(--dur-short2, 100ms) ease, color var(--dur-short2, 100ms) ease, transform var(--dur-short2, 100ms) ease;
+
+      &:hover {
+        background: color-mix(in oklab, var(--md-sys-color-on-surface) 12%, transparent);
+        color: var(--md-sys-color-primary);
+      }
+
+      &:active {
+        transform: scale(0.92);
+      }
+
+      &:focus-visible {
+        outline: 2px solid var(--md-sys-color-primary);
+        outline-offset: 1px;
+      }
+
+      &.is-active {
+        background: var(--md-sys-color-primary-container);
+        color: var(--md-sys-color-on-primary-container);
+      }
+
+      .material-symbols-outlined {
+        font-size: 18px;
+        bottom: 0;
+      }
+    }
+  }
+}
+
+// Standalone raw video fallback (before JS wrapping) with alpha=false
+video:not(.md3-custom-player).has-alpha-checkerboard,
+video:not(.md3-custom-player)[data-alpha="false"] {
+  @include alpha-checkerboard(18px);
+  border-radius: var(--shape-large, 16px);
+}
+
+// Static WebP / AVIF image with alpha=false
+.article-content img.has-alpha-checkerboard,
+.article-content img[data-alpha="false"] {
+  @include alpha-checkerboard(16px);
+  border: 1px solid color-mix(in oklab, var(--md-sys-color-outline-variant) 40%, transparent);
+}
+
+// ==============================================================================
+// 2. Animated WebP / AVIF Media Container (.md3-anim-media)
+// ==============================================================================
+.md3-anim-media {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: fit-content;
+  max-width: 100%;
+  min-width: 96px;
+  min-height: 72px;
+  margin: 1.5em auto;
+  border-radius: var(--shape-large, 16px);
+  overflow: hidden;
+  box-shadow: var(--elev-2);
+  background: transparent;
+  border: 1px solid color-mix(in oklab, var(--md-sys-color-outline-variant) 32%, transparent);
+  transition: box-shadow var(--dur-short4, 200ms) ease, border-color var(--dur-short4, 200ms) ease;
+
+  &.is-inline {
+    display: inline-flex;
+    margin: 0.25em 0.35em;
+    vertical-align: middle;
+  }
+
+  &.has-alpha-checkerboard,
+  &[data-alpha="false"] {
+    @include alpha-checkerboard(16px);
+    border-color: color-mix(in oklab, var(--md-sys-color-outline-variant) 55%, transparent);
+  }
+
+  &:hover {
+    box-shadow: var(--elev-3);
+
+    .anim-media-controls {
+      opacity: 1;
+      transform: translateY(0);
+    }
+  }
+
+  // Always show controls when paused or focused so user can easily resume/replay
+  &.is-paused .anim-media-controls,
+  &:focus-within .anim-media-controls {
+    opacity: 1;
+    transform: translateY(0);
+  }
+
+  img.anim-media-img {
+    display: block !important;
+    max-width: 100% !important;
+    max-height: 80vh;
+    width: auto !important;
+    height: auto !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    border: none !important;
+    border-radius: 0 !important;
+    box-shadow: none !important;
+    background: transparent !important;
+    object-fit: contain !important;
+    cursor: zoom-in;
+    transition: opacity 0.18s ease;
+  }
+
+  // Canvas overlay freezes the exact frame when paused / offscreen / reduced motion
+  .anim-freeze-canvas {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+    pointer-events: none;
+    opacity: 0;
+    z-index: 2;
+    background: transparent;
+  }
+
+  &.is-frozen {
+    img.anim-media-img {
+      opacity: 0;
+    }
+
+    .anim-freeze-canvas {
+      opacity: 1;
+    }
+  }
+
+  .anim-media-badge {
+    position: absolute;
+    top: 10px;
+    left: 10px;
+    z-index: 4;
+    padding: 2px 8px;
+    border-radius: var(--shape-full, 9999px);
+    font-size: 0.66rem;
+    font-weight: 700;
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+    color: var(--md-sys-color-on-primary-container);
+    background: color-mix(in oklab, var(--md-sys-color-primary-container) 84%, transparent);
+    border: 1px solid color-mix(in oklab, var(--md-sys-color-primary) 30%, transparent);
+    backdrop-filter: blur(10px);
+    -webkit-backdrop-filter: blur(10px);
+    pointer-events: none;
+    user-select: none;
+  }
+
+  .anim-media-controls {
+    position: absolute;
+    top: 10px;
+    right: 10px;
+    z-index: 5;
+    display: inline-flex;
+    align-items: center;
+    gap: 2px;
+    padding: 3px;
+    border-radius: var(--shape-full, 9999px);
+    background: color-mix(in oklab, var(--md-sys-color-surface-container-high) 82%, transparent);
+    border: 1px solid color-mix(in oklab, var(--md-sys-color-outline-variant) 48%, transparent);
+    backdrop-filter: blur(12px) saturate(140%);
+    -webkit-backdrop-filter: blur(12px) saturate(140%);
+    box-shadow: var(--elev-2);
+    opacity: 0.88;
+    transform: translateY(0);
+    transition: opacity var(--dur-short3, 150ms) ease, transform var(--dur-short3, 150ms) ease;
+
+    @media (hover: hover) and (pointer: fine) {
+      opacity: 0;
+      transform: translateY(-4px);
+    }
+  }
+
+  .anim-ctrl-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 30px;
+    height: 30px;
+    padding: 0;
+    border: none;
+    border-radius: 50%;
+    background: transparent;
+    color: var(--md-sys-color-on-surface);
+    cursor: pointer;
+    transition: background-color var(--dur-short2, 100ms) ease, color var(--dur-short2, 100ms) ease, transform var(--dur-short2, 100ms) ease;
+
+    &:hover {
+      background: color-mix(in oklab, var(--md-sys-color-on-surface) 12%, transparent);
+      color: var(--md-sys-color-primary);
+    }
+
+    &:active {
+      transform: scale(0.9);
+    }
+
+    &:focus-visible {
+      outline: 2px solid var(--md-sys-color-primary);
+      outline-offset: 1px;
+    }
+
+    &.is-active {
+      background: var(--md-sys-color-primary-container);
+      color: var(--md-sys-color-on-primary-container);
+    }
+
+    .material-symbols-outlined {
+      font-size: 17px;
+      bottom: 0;
+    }
+  }
+}
+
+// ==============================================================================
+// 3. Animated Inline Stickers (WebP & SVG, badge-like, near-viewport autoplay)
+// ==============================================================================
+.inline-sticker {
+  --sticker-size: 2em;
+
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  gap: 6px;
+  vertical-align: middle !important;
+  margin: 0 3px !important;
+  padding: 1px !important;
+  line-height: 1 !important;
+  border-radius: var(--shape-small, 8px);
+  background: transparent;
+  user-select: none;
+  cursor: default;
+  transition: transform var(--dur-short3, 150ms) var(--motion-standard, ease),
+              box-shadow var(--dur-short3, 150ms) ease;
+
+  &:hover {
+    transform: scale(1.06);
+  }
+
+  &.has-label {
+    vertical-align: middle !important;
+    padding: 3px 10px 3px 5px !important;
+    border-radius: var(--shape-full, 9999px) !important;
+    background: color-mix(in oklab, var(--md-sys-color-primary-container) 72%, transparent);
+    border: 1px solid color-mix(in oklab, var(--md-sys-color-primary) 28%, transparent);
+    box-shadow: var(--elev-1);
+
+    .sticker-label {
+      font-size: 0.78em;
+      font-weight: 700;
+      line-height: 1.2;
+      color: var(--md-sys-color-on-primary-container);
+      white-space: nowrap;
+      letter-spacing: 0.02em;
+    }
+  }
+
+  // Standalone sticker checkerboard (when NO label pill)
+  &:not(.has-label).has-alpha-checkerboard,
+  &:not(.has-label)[data-alpha="false"] {
+    @include alpha-checkerboard(10px);
+    padding: 3px !important;
+    border: 1px solid color-mix(in oklab, var(--md-sys-color-outline-variant) 50%, transparent);
+  }
+
+  // Labeled sticker pill: keep label crisp on pill surface, show checkerboard ONLY behind the sticker icon!
+  &.has-label.has-alpha-checkerboard,
+  &.has-label[data-alpha="false"] {
+    background: color-mix(in oklab, var(--md-sys-color-primary-container) 72%, transparent) !important;
+    background-image: none !important;
+    padding: 3px 10px 3px 4px !important;
+
+    .inline-sticker-svg-box,
+    .inline-sticker-img,
+    img.inline-sticker-img {
+      @include alpha-checkerboard(8px);
+      border-radius: 50% !important;
+      padding: 2px !important;
+      box-sizing: content-box;
+      border: 1px solid color-mix(in oklab, var(--md-sys-color-outline-variant) 45%, transparent) !important;
+    }
+  }
+
+  &[data-autoplay="false"] {
+    cursor: pointer;
+  }
+
+  .inline-sticker-img,
+  img.inline-sticker-img {
+    display: inline-block !important;
+    width: var(--sticker-size, 2em) !important;
+    height: var(--sticker-size, 2em) !important;
+    max-width: none !important;
+    max-height: none !important;
+    min-width: var(--sticker-size, 2em);
+    min-height: var(--sticker-size, 2em);
+    margin: 0 !important;
+    padding: 0 !important;
+    border: none !important;
+    border-radius: 4px !important;
+    box-shadow: none !important;
+    object-fit: contain !important;
+    background: transparent !important;
+  }
+
+  .inline-sticker-svg-box {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: var(--sticker-size, 2em);
+    height: var(--sticker-size, 2em);
+    flex-shrink: 0;
+
+    svg {
+      display: block;
+      width: 100%;
+      height: 100%;
+      overflow: visible;
+    }
+  }
+
+  // Pause CSS animations inside inline SVG stickers before approaching viewport
+  &.is-paused .inline-sticker-svg-box svg,
+  &.is-paused .inline-sticker-svg-box svg * {
+    animation-play-state: paused !important;
+  }
+}
+
+.inline-sticker-link {
+  text-decoration: none !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  vertical-align: baseline !important;
+}
+
+.inline-sticker-missing,
+.inline-media-unsupported {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 8px;
+  margin: 0 2px;
+  border-radius: var(--shape-small, 8px);
+  font-size: 0.74rem;
+  font-weight: 600;
+  color: var(--md-sys-color-on-error-container);
+  background: color-mix(in oklab, var(--md-sys-color-error-container) 82%, transparent);
+  border: 1px solid color-mix(in oklab, var(--md-sys-color-error) 35%, transparent);
+  vertical-align: middle;
+}
+
+// Lightbox checkerboard preservation when opening alpha=false media
+.md3-lightbox .lightbox-content-wrapper.has-alpha-checkerboard {
+  @include alpha-checkerboard(20px);
+  border-radius: var(--shape-medium, 12px);
+  padding: 8px;
+}
+
+// Reduced motion safeguard for CSS-animated SVG stickers
+@media (prefers-reduced-motion: reduce) {
+  .inline-sticker:not(.is-user-playing) .inline-sticker-svg-box svg,
+  .inline-sticker:not(.is-user-playing) .inline-sticker-svg-box svg * {
+    animation-play-state: paused !important;
+  }
+}
